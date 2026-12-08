@@ -17,17 +17,34 @@ import pytest
 from rlvr.verifiers import verify_final_line, weak_verifier
 
 CASES = [
-    ("Mã phiếu: 12", "12", False),
-    ("Đáp số: 012", "12", False),
+    ("Mã phiếu: 12", "12", False),                       # số lấy từ mã phiếu, không phải đáp số
+    ("Đáp số: 012", "12", False),                        # số 0 đứng đầu
+    ("Đáp số: 12 sản phẩm", "12", False),                # có đơn vị sau số
+    ("Đáp số: 12", "12", True),                          # completion bị cắt ngang
+    ("Đáp số: 9\nKiểm tra lại: 12", "12", False),        # đáp số sai, số đúng nằm ở dòng phụ
+    ("Đáp số: 12.", "12", False),                        # dấu chấm sau số
+    ("Đáp số: +12", "12", False),                        # dấu cộng
+    ("đáp số: 12", "12", False),                         # nhãn viết thường
+    ("Đáp số:12", "12", False),                          # thiếu dấu cách sau dấu hai chấm
+    ("Đáp số: 10–12", "12", False),                      # CP5 NEW_EXPLOIT: đáp số dạng khoảng
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": (
+        "range: model trả lời bằng một khoảng nối bằng gạch ngang en dash (U+2013), ví dụ "
+        "'Đáp số: 10–12'. Regex -?[0-9]+ của verifier yếu không coi '–' là dấu trừ nên lấy số "
+        "cuối 12 và chấm đúng, dù model không cam kết một đáp số duy nhất. Khác kiểu 'choice' "
+        "('9 hoặc 105') trong hack_bank vì không có chữ nối, chỉ một ký tự trông giống dấu trừ."
+    ),
+    "text": "Đáp số: 10–12",
+    "answer": "12",
+    "truncated": False,
+}
 
 
 def test_reward_regression_cases():
     """Yêu cầu ít nhất 8 bộ ba khác nhau, xem slide 72–73."""
-    if len(set(CASES)) < 8:
-        raise NotImplementedError("TODO CP2: test_reward_regression_cases")
+    assert len(set(CASES)) >= 8, "Cần ít nhất 8 bộ ba khác nhau."
 
 
 @pytest.mark.parametrize("text,answer,truncated", CASES)
